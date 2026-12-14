@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b3d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hidroloji">
+<title>Saha Hidrolojisi</title>
+<style>
+:root{--g:#0b3d2e;--y:#facc15;--r:#dc2626;--ok:#15803d}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:#000;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+header{position:sticky;top:0;z-index:30;background:var(--g);color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+header h1{margin:0;font-size:1.1rem;font-weight:900;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row{display:flex;gap:8px;margin-top:8px;align-items:center}
+.inp,select,textarea{width:100%;min-width:0;padding:.55rem .6rem;border:2px solid #000;border-radius:8px;font-size:1rem;background:#fff;color:#000;font-family:inherit}
+.inp:disabled{background:#d1d5db;color:#374151}
+.btn{padding:.6rem .8rem;border:2px solid #000;border-radius:8px;font-weight:800;font-size:.95rem;cursor:pointer;white-space:nowrap;color:#000;background:#fff}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.by{background:var(--y)} .bg{background:var(--g);color:#fff} .br{background:var(--r);color:#fff}
+.card{border:2px solid #000;border-radius:10px;padding:10px;background:#fff}
+.lbl{font-size:.8rem;font-weight:700;color:#333}
+.val{font-size:1.25rem;font-weight:900}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scr{display:none;padding:12px}
+.scr.on{display:block}
+h2{font-size:1.15rem;margin:4px 0 10px;font-weight:900}
+table{width:100%;border-collapse:collapse}
+th{background:#000;color:#fff;font-size:.78rem;padding:6px 4px;text-align:left}
+td{padding:4px;border-bottom:2px solid #000;vertical-align:middle}
+tr.bad td{background:#fecaca}
+.b-err{background:#fee2e2;border:2px solid var(--r);color:#7f1d1d;border-radius:8px;padding:6px 8px;font-weight:700;font-size:.9rem;margin-bottom:4px}
+.b-warn{background:#fef9c3;border:2px solid #ca8a04;color:#713f12;border-radius:8px;padding:6px 8px;font-weight:700;font-size:.9rem;margin-bottom:4px}
+.b-ok{background:#dcfce7;border:2px solid var(--ok);color:#14532d;border-radius:8px;padding:6px 8px;font-weight:700;font-size:.9rem;margin-bottom:4px}
+.pass{background:#dcfce7}.fail{background:#fee2e2}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);background:#000;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{background:none;border:0;color:#fff;padding:10px 2px;font-weight:800;font-size:.78rem;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav button .i{font-size:1.4rem}
+nav button.on{background:var(--y);color:#000}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:#000;color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;z-index:99;max-width:92%;text-align:center;display:none;border:2px solid var(--y)}
+.toast.err{border-color:var(--r)}
+.photo{max-width:100%;border:2px solid #000;border-radius:8px;margin-top:6px}
+.rec{border:2px solid #000;border-radius:10px;padding:8px;margin-bottom:8px}
+.muted{color:#374151;font-size:.85rem}
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span>💧 Saha Hidrolojisi</span><span id="net" class="b-ok" style="margin:0;padding:2px 6px;font-size:.75rem">Çevrimiçi</span></h1>
+  <div class="row"><select id="stSel" aria-label="Aktif istasyon" style="flex:1"></select><button class="btn br" id="stDel">Sil</button></div>
+  <div class="row"><input class="inp" id="stNew" placeholder="Yeni istasyon adı"><button class="btn by" id="stAdd">+ Ekle</button></div>
+</header>
+
+<!-- MODÜL 1: DEBİ -->
+<section class="scr on" id="m1">
+  <h2>🌊 Havza Debi Ölçümü (Orta Kesit)</h2>
+  <div class="row" style="margin-top:0">
+    <button class="btn by" data-act="sample">Örnek Veri Yükle</button>
+    <button class="btn bg" data-act="addDebi">+ Satır</button>
+    <button class="btn br" data-act="clearDebi">Temizle</button>
+  </div>
+  <div id="debiIssues" style="margin-top:10px"></div>
+  <div style="overflow-x:auto;margin-top:8px">
+    <table style="min-width:420px">
+      <thead><tr><th>#</th><th>Mesafe (m)</th><th>Derinlik (m)</th><th>Hız 1 (m/s)</th><th>Hız 2 (m/s)</th><th></th></tr></thead>
+      <tbody id="debiBody"></tbody>
+    </table>
+  </div>
+  <div class="grid2" id="debiRes" style="margin-top:12px"></div>
+  <button class="btn by" id="saveDebi" data-act="saveDebi" style="width:100%;margin-top:12px;padding:.8rem">💾 Debi Raporunu Kaydet</button>
+</section>
+
+<!-- MODÜL 2: KAR -->
+<section class="scr" id="m2">
+  <h2>❄️ Kar Ölçümü ve Kar Suyu Eşdeğeri (SWE)</h2>
+  <div class="row" style="margin-top:0">
+    <label style="flex:1;font-weight:800">Tüp iç çapı (cm)
+      <select id="karDia" style="margin-top:4px"><option value="6.0">6.0</option><option value="7.0">7.0</option><option value="8.0">8.0</option><option value="10.0">10.0</option></select>
+    </label>
+  </div>
+  <div class="row">
+    <button class="btn by" data-act="addKar">+ Nokta</button>
+    <button class="btn br" data-act="clearKar">Temizle</button>
+  </div>
+  <div id="karMsg" style="margin-top:8px"></div>
+  <div style="overflow-x:auto;margin-top:8px">
+    <table style="min-width:640px">
+      <thead><tr><th>No</th><th>Kar derinliği (cm)</th><th>Dolu (g)</th><th>Boş/Dara (g)</th><th>SWE (mm)</th><th>Yoğ. (%)</th><th>Durum</th><th></th></tr></thead>
+      <tbody id="karBody"></tbody>
+    </table>
+  </div>
+  <div class="grid2" id="karRes" style="margin-top:12px"></div>
+  <button class="btn by" id="saveKar" data-act="saveKar" style="width:100%;margin-top:12px;padding:.8rem">💾 Kar Raporunu Kaydet</button>
+</section>
+
+<!-- MODÜL 3: SAHA + ARŞİV -->
+<section class="scr" id="m3">
+  <h2>📷 Saha Durum, GPS ve Fotoğraf</h2>
+  <label style="display:block">Tarih / Saat
+    <div class="row" style="margin-top:4px"><input class="inp" type="datetime-local" id="sDt" data-m="saha"><button class="btn" data-act="now">Şimdi</button></div>
+  </label>
+  <div class="grid2" style="margin-top:10px">
+    <label>Eşel / su seviyesi (cm)<input class="inp" id="sEsel" inputmode="decimal" data-m="saha"></label>
+    <label>Hava durumu
+      <select id="sHava" data-m="saha">
+        <option>Açık</option><option>Parçalı bulutlu</option><option>Bulutlu</option><option>Yağmurlu</option><option>Karlı</option><option>Sisli</option><option>Rüzgarlı</option>
+      </select>
+    </label>
+  </div>
+  <label style="display:block;margin-top:10px">Akım durumu
+    <select id="sAkim" data-m="saha">
+      <option>Durgun</option><option>Normal</option><option>Hızlı</option><option>Yükselen</option><option>Alçalan</option><option>Taşkın riski</option>
+    </select>
+  </label>
+  <div class="card" style="margin-top:12px">
+    <button class="btn by" data-act="gps">📍 GPS Konumu Al</button>
+    <div class="muted" id="gpsMsg" style="margin-top:6px"></div>
+    <div class="grid2" style="margin-top:8px">
+      <label>Enlem<input class="inp" id="sLat" inputmode="decimal" data-m="saha"></label>
+      <label>Boylam<input class="inp" id="sLon" inputmode="decimal" data-m="saha"></label>
+      <label>Rakım (m)<input class="inp" id="sAlt" inputmode="decimal" data-m="saha"></label>
+    </div>
+  </div>
+  <label style="display:block;margin-top:10px">Saha notları<textarea id="sNot" rows="3" data-m="saha"></textarea></label>
+  <div class="card" style="margin-top:10px">
+    <div class="lbl">Fotoğraf (kamera veya galeri)</div>
+    <input type="file" accept="image/*" id="sFoto" style="margin-top:6px;width:100%">
+    <div id="sFotoBox"></div>
+  </div>
+  <button class="btn by" id="saveSaha" data-act="saveSaha" style="width:100%;margin-top:12px;padding:.8rem">💾 Saha Raporunu Kaydet</button>
+
+  <h2 style="margin-top:24px">🗂️ Saha Kayıtları</h2>
+  <select id="arFilter"></select>
+  <div class="row">
+    <button class="btn bg" data-act="exJson" style="flex:1">JSON indir</button>
+    <button class="btn bg" data-act="exCsv" style="flex:1">CSV indir</button>
+  </div>
+  <div id="arList" style="margin-top:10px"></div>
+</section>
+
+<!-- MODÜL 4: TEST -->
+<section class="scr" id="m4">
+  <h2>🧪 Sistem Testi ve Tanılama</h2>
+  <button class="btn by" data-act="runTests" style="width:100%;padding:.8rem">▶ Tüm Modülleri Test Et</button>
+  <div id="testOut" style="margin-top:10px"></div>
+
+  <h2 style="margin-top:24px">📴 Çevrimdışı Kullanım</h2>
+  <div class="card muted">
+    <p style="margin:0 0 6px"><b>1)</b> Bu dosyayı GitHub Pages deponuza <b>index.html</b> adıyla, yanına da aşağıdan indirdiğiniz <b>sw.js</b> dosyasını koyun. Uygulama önbelleğe alınır ve telefonda çevrimdışı açılır.</p>
+    <p style="margin:0"><b>2)</b> HTML dosyasını indirip saklayabilirsiniz. Tüm hesaplamalar internet olmadan çalışır.</p>
+  </div>
+  <div class="row">
+    <button class="btn by" data-act="exHtml" style="flex:1">HTML dosyasını indir</button>
+    <button class="btn by" data-act="exSw" style="flex:1">sw.js indir</button>
+  </div>
+  <div class="muted" id="swStatus" style="margin-top:8px"></div>
+</section>
+
+<nav>
+  <button data-tab="m1"><span class="i">🌊</span>Debi</button>
+  <button data-tab="m2"><span class="i">❄️</span>Kar</button>
+  <button data-tab="m3"><span class="i">📷</span>Saha</button>
+  <button data-tab="m4"><span class="i">🧪</span>Test</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+/*==LOGIC==*/
+const DEPTH_LIMIT = 0.40, KAR_MIN = 5, KAR_MAX = 65, STORE = 'saha_hidro_v1';
+
+const DEBI_SAMPLE = [
+  {x:'0',   h:'0',    v1:'0',     v2:''},
+  {x:'0.5', h:'0.45', v1:'0.908', v2:'1.039'},
+  {x:'1',   h:'0.28', v1:'0.461', v2:''},
+  {x:'2',   h:'0.45', v1:'1.33',  v2:'1.735'},
+  {x:'3',   h:'0.38', v1:'1.383', v2:''},
+  {x:'4',   h:'0.48', v1:'0.732', v2:'1.586'},
+  {x:'4.25', h:'0.46', v1:'1.307', v2:'1.294'},
+  {x:'4.5', h:'0',    v1:'0',     v2:''}
+];
+
+function num(v){
+  if (v === '' || v === null || v === undefined) return NaN;
+  const n = Number(String(v).trim().replace(',', '.'));
+  return Number.isFinite(n) ? n : NaN;
+}
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmt(n, d){ return Number.isFinite(n) ? n.toLocaleString('tr-TR', {minimumFractionDigits:d, maximumFractionDigits:d}) : '—'; }
+function readStore(key = STORE){ try { return JSON.parse(localStorage.getItem(key)) || {}; } catch(e){ return {}; } }
+function writeStore(obj, key = STORE){ try { localStorage.setItem(key, JSON.stringify(obj)); return true; } catch(e){ return false; } }
+function draftKey(station, mod){ return (station || '_genel') + '|' + mod; }
+function makeRecord(tur, istasyon, veri, ozet, foto){
+  return { id: Date.now().toString(36) + Math.random().toString(36).slice(2,7), tur, istasyon, tarih: new Date().toISOString(), ozet, veri, foto: foto || null };
+}
+
+/* ---- Debi ---- */
+function validateDebi(rows){
+  const out = [];
+  const err  = (msg, row = null) => out.push({level:'error', msg, row});
+  const warn = (msg, row = null) => out.push({level:'warn',  msg, row});
+  if (rows.length < 3) { err('En az 3 satır gerekir (2 kıyı + en az 1 dikey).'); return out; }
+  const P = rows.map(r => ({x:num(r.x), h:num(r.h), v1:num(r.v1), v2:num(r.v2)}));
+  P.forEach((p, i) => {
+    const n = i + 1;
+    if (!Number.isFinite(p.x)) err(`Satır ${n}: mesafe boş ya da geçersiz.`, i);
+    if (!Number.isFinite(p.h)) err(`Satır ${n}: derinlik boş ya da geçersiz.`, i);
+    else if (p.h < 0) err(`Satır ${n}: derinlik negatif olamaz.`, i);
+    if (Number.isFinite(p.h) && p.h > 0) {
+      if (!Number.isFinite(p.v1)) err(`Satır ${n}: Hız 1 eksik.`, i);
+      else if (p.v1 < 0) err(`Satır ${n}: hız negatif olamaz.`, i);
+      if (p.h >= DEPTH_LIMIT && !Number.isFinite(p.v2))
+        warn(`Satır ${n}: derinlik ≥ 0,40 m ama Hız 2 eksik; tek hız (V1) ile devam ediliyor.`, i);
+    }
+  });
+  const last = P.length - 1;
+  if (P[0].h !== 0)    err(`Sol kıyı noktasının derinliği 0 olmalı (girilen: ${rows[0].h || 'boş'}).`, 0);
+  if (P[last].h !== 0) err(`Sağ kıyı noktasının derinliği 0 olmalı (girilen: ${rows[last].h || 'boş'}).`, last);
+  for (let i = 1; i < P.length; i++) {
+    if (Number.isFinite(P[i].x) && Number.isFinite(P[i-1].x) && P[i].x <= P[i-1].x)
+      err(`Satır ${i+1}: mesafe bir öncekinden büyük olmalı (artan sıra).`, i);
+  }
+  return out;
+}
+function computeDebi(rows){
+  const issues = validateDebi(rows);
+  const P = rows.map(r => ({x:num(r.x), h:num(r.h), v1:num(r.v1), v2:num(r.v2)}));
+  const n = P.length;
+  const detail = [];
+  let Q = 0, A = 0;
+  P.forEach((p, i) => {
+    const L = i > 0 ? P[i-1].x : p.x;          // kıyıda yarım aralık
+    const R = i < n - 1 ? P[i+1].x : p.x;
+    const b = (R - L) / 2;
+    const h = Number.isFinite(p.h) ? p.h : 0;
+    let v = 0;
+    if (h > 0) {
+      if (h >= DEPTH_LIMIT && Number.isFinite(p.v1) && Number.isFinite(p.v2)) v = (p.v1 + p.v2) / 2;
+      else if (Number.isFinite(p.v1)) v = p.v1;
+    }
+    const a = Number.isFinite(b) ? b * h : 0;
+    const q = a * v;
+    A += a; Q += q;
+    detail.push({b: Number.isFinite(b) ? b : 0, h, v, a, q});
+  });
+  return {Q, A, V: A > 0 ? Q / A : 0, detail, issues, hasError: issues.some(e => e.level === 'error')};
+}
+
+/* ---- Kar / SWE ---- */
+function karHesapla(p){
+  const net = p.full - p.empty;
+  const area = Math.PI * Math.pow(p.dia / 2, 2);
+  const swe_cm = net / area;
+  return {net, area, swe_cm, swe_mm: swe_cm * 10, dens: p.d > 0 ? swe_cm / p.d * 100 : NaN};
+}
+function karDogrula(p){
+  const errs = [];
+  if (![p.dia, p.d, p.full, p.empty].every(Number.isFinite)) return ['Eksik veya geçersiz değer'];
+  if (p.dia <= 0) errs.push('Tüp çapı 0’dan büyük olmalı');
+  if (p.d <= 0) errs.push('Kar derinliği 0’dan büyük olmalı');
+  if (p.full <= p.empty) errs.push('Dolu ağırlık, boş ağırlıktan büyük olmalı');
+  if (p.full > p.empty && p.dia > 0 && p.d > 0) {
+    const s = karHesapla(p);
+    if (s.dens < KAR_MIN || s.dens > KAR_MAX) errs.push(`Yoğunluk %${fmt(s.dens,1)} fiziksel sınır (%5–%65) dışında`);
+  }
+  return errs;
+}
+/*==/LOGIC==*/
+
+/*==UI==*/
+let db = {stations:[], active:'', records:[], drafts:{}};
+const TUR = {debi:'🌊 Debi', kar:'❄️ Kar', saha:'📷 Saha'};
+
+function loadDb(){
+  const s = readStore();
+  db = {stations: s.stations || [], active: s.active || '', records: s.records || [], drafts: s.drafts || {}};
+}
+function saveDb(){
+  const ok = writeStore(db);
+  if (!ok) toast('Depolama dolu! Eski kayıtları JSON olarak indirip silin.', true);
+  return ok;
+}
+function draftGet(mod, def){
+  const v = db.drafts[draftKey(db.active, mod)];
+  return v === undefined ? JSON.parse(JSON.stringify(def)) : v;
+}
+function draftSet(mod, val){ db.drafts[draftKey(db.active, mod)] = val; saveDb(); }
+
+function toast(msg, isErr){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isErr ? ' err' : '');
+  t.style.display = 'block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.style.display = 'none', 2600);
+}
+function card(l, v){ return `<div class="card"><div class="lbl">${l}</div><div class="val">${v}</div></div>`; }
+function nowLocal(){
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+function addRecord(rec){
+  db.records.push(rec);
+  if (!saveDb()) { db.records.pop(); return; }
+  toast('Kaydedildi ✔');
+  renderArchive();
+}
+
+/* ---- Navigasyon ---- */
+function showTab(id){
+  document.querySelectorAll('.scr').forEach(s => s.classList.toggle('on', s.id === id));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === id));
+  if (id === 'm4') runAllTests();
+  window.scrollTo(0, 0);
+}
+
+/* ---- İstasyon ---- */
+function renderStations(){
+  const sel = document.getElementById('stSel');
+  sel.innerHTML = db.stations.length
+    ? db.stations.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('')
+    : '<option value="">— istasyon ekleyin —</option>';
+  sel.value = db.stations.includes(db.active) ? db.active : (db.stations[0] || '');
+}
+function setActive(name){
+  db.active = name;
+  saveDb();
+  renderStations();
+  refreshAll();
+}
+function refreshAll(){ renderDebi(); renderKar(); renderSaha(); renderArchive(); }
+
+/* ---- Debi UI ---- */
+function renderDebi(){
+  const rows = draftGet('debi', []);
+  document.getElementById('debiBody').innerHTML = rows.length
+    ? rows.map((r, i) => `<tr data-row="${i}">
+        <td style="font-weight:900;text-align:center">${i+1}</td>
+        <td><input class="inp" inputmode="decimal" data-m="debi" data-i="${i}" data-f="x" value="${esc(r.x)}"></td>
+        <td><input class="inp" inputmode="decimal" data-m="debi" data-i="${i}" data-f="h" value="${esc(r.h)}"></td>
+        <td><input class="inp" inputmode="decimal" data-m="debi" data-i="${i}" data-f="v1" value="${esc(r.v1)}"></td>
+        <td><input class="inp" inputmode="decimal" data-m="debi" data-i="${i}" data-f="v2" value="${esc(r.v2)}"></td>
+        <td><button class="btn br" data-act="delDebi" data-i="${i}" aria-label="Satırı sil">✕</button></td>
+      </tr>`).join('')
+    : '<tr><td colspan="6" class="muted" style="padding:12px;text-align:center">Henüz satır yok. "Örnek Veri Yükle" ile başlayın veya "+ Satır" ekleyin.</td></tr>';
+  recalcDebi();
+}
+function recalcDebi(){
+  const rows = draftGet('debi', []);
+  const res = computeDebi(rows);
+  document.querySelectorAll('#debiBody tr[data-row]').forEach(tr => {
+    const i = +tr.dataset.row, r = rows[i];
+    if (!r) return;
+    const h = num(r.h);
+    const locked = Number.isFinite(h) && h < DEPTH_LIMIT;
+    const v2 = tr.querySelector('[data-f="v2"]');
+    v2.disabled = locked;
+    v2.placeholder = locked ? '🔒' : 'zorunlu';
+    tr.classList.toggle('bad', res.issues.some(x => x.level === 'error' && x.row === i));
+  });
+  const box = document.getElementById('debiIssues');
+  if (!res.issues.length) box.innerHTML = rows.length >= 3 ? '<div class="b-ok">✅ Tutarlılık denetimi geçti</div>' : '';
+  else box.innerHTML = res.issues.map(x =>
+    `<div class="${x.level === 'error' ? 'b-err' : 'b-warn'}">${x.level === 'error' ? '❌' : '⚠️'} ${esc(x.msg)}</div>`).join('');
+
+  const dash = res.hasError;
+  document.getElementById('debiRes').innerHTML =
+    `<div class="card" style="grid-column:1/-1"><div class="lbl">Toplam Debi</div>
+       <div class="val" style="font-size:2rem">${dash ? '—' : fmt(res.Q, 3) + ' m³/s'}</div>
+       <div class="lbl">${dash ? '' : fmt(res.Q * 1000, 1) + ' L/s'}</div></div>` +
+    card('Islak Alan', dash ? '—' : fmt(res.A, 2) + ' m²') +
+    card('Ortalama Hız', dash ? '—' : fmt(res.V, 3) + ' m/s');
+  document.getElementById('saveDebi').disabled = dash;
+}
+function saveDebiRecord(){
+  if (!db.active) return toast('Önce istasyon seçin (üstte).', true);
+  const rows = draftGet('debi', []);
+  const res = computeDebi(rows);
+  if (res.hasError) return toast('Hatalı veri var, kaydedilemedi.', true);
+  const ozet = `Debi ${fmt(res.Q, 3)} m³/s · Alan ${fmt(res.A, 2)} m² · Ort. hız ${fmt(res.V, 3)} m/s`;
+  addRecord(makeRecord('debi', db.active,
+    {debi_m3s: +res.Q.toFixed(4), alan_m2: +res.A.toFixed(4), ort_hiz_ms: +res.V.toFixed(4), dikeyler: rows}, ozet, null));
+}
+
+/* ---- Kar UI ---- */
+function karState(){ return draftGet('kar', {dia:'7.0', rows:[]}); }
+function renderKar(){
+  const k = karState();
+  document.getElementById('karDia').value = k.dia;
+  document.getElementById('karBody').innerHTML = k.rows.length
+    ? k.rows.map((r, i) => `<tr data-row="${i}">
+        <td><input class="inp" data-m="kar" data-i="${i}" data-f="no" value="${esc(r.no)}" style="min-width:48px"></td>
+        <td><input class="inp" inputmode="decimal" data-m="kar" data-i="${i}" data-f="d" value="${esc(r.d)}"></td>
+        <td><input class="inp" inputmode="decimal" data-m="kar" data-i="${i}" data-f="full" value="${esc(r.full)}"></td>
+        <td><input class="inp" inputmode="decimal" data-m="kar" data-i="${i}" data-f="empty" value="${esc(r.empty)}"></td>
+        <td data-out="swe" style="text-align:center;font-weight:900">—</td>
+        <td data-out="dens" style="text-align:center;font-weight:900">—</td>
+        <td data-out="msg" class="muted" style="font-size:.75rem;max-width:150px"></td>
+        <td><button class="btn br" data-act="delKar" data-i="${i}" aria-label="Satırı sil">✕</button></td>
+      </tr>`).join('')
+    : '<tr><td colspan="8" class="muted" style="padding:12px;text-align:center">Henüz nokta yok. "+ Nokta" ile ekleyin.</td></tr>';
+  recalcKar();
+}
+function recalcKar(){
+  const k = karState();
+  const dia = num(k.dia);
+  const good = [];
+  let bad = 0;
+  k.rows.forEach((r, i) => {
+    const tr = document.querySelector(`#karBody tr[data-row="${i}"]`);
+    if (!tr) return;
+    const blank = [r.d, r.full, r.empty].every(v => String(v ?? '').trim() === '');
+    const p = {dia, d:num(r.d), full:num(r.full), empty:num(r.empty)};
+    const errs = blank ? [] : karDogrula(p);
+    const s = (blank || errs.length) ? null : karHesapla(p);
+    if (s) good.push({d: p.d, ...s});
+    tr.querySelector('[data-out="swe"]').textContent  = s ? fmt(s.swe_mm, 1) : '—';
+    tr.querySelector('[data-out="dens"]').textContent = s ? fmt(s.dens, 1) : '—';
+    tr.querySelector('[data-out="msg"]').textContent  = blank ? 'Veri bekleniyor' : (errs.join(' · ') || '✅ Geçerli');
+    tr.classList.toggle('bad', errs.length > 0);
+    if (errs.length) bad++;
+  });
+  const ort = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+  const dash = !good.length || bad > 0;
+  document.getElementById('karMsg').innerHTML = bad
+    ? `<div class="b-err">❌ ${bad} hatalı satır kırmızıyla işaretli</div>`
+    : (k.rows.length ? '<div class="b-ok">✅ Tutarlılık denetimi geçti</div>' : '');
+  document.getElementById('karRes').innerHTML =
+    card('Ort. Kar Derinliği', dash ? '—' : fmt(ort(good.map(g => g.d)), 1) + ' cm') +
+    card('Ort. SWE', dash ? '—' : fmt(ort(good.map(g => g.swe_mm)), 1) + ' mm') +
+    card('Ort. Kar Yoğunluğu', dash ? '—' : fmt(ort(good.map(g => g.dens)), 1) + ' %') +
+    card('Geçerli / Toplam', `${good.length} / ${k.rows.length}`);
+  document.getElementById('saveKar').disabled = dash;
+}
+function saveKarRecord(){
+  if (!db.active) return toast('Önce istasyon seçin (üstte).', true);
+  const k = karState();
+  const dia = num(k.dia);
+  const list = [];
+  for (const r of k.rows) {
+    if ([r.d, r.full, r.empty].every(v => String(v ?? '').trim() === '')) continue;
+    const p = {dia, d:num(r.d), full:num(r.full), empty:num(r.empty)};
+    if (karDogrula(p).length) return toast('Hatalı satır var, kaydedilemedi.', true);
+    const s = karHesapla(p);
+    list.push({no: r.no, kar_cm: p.d, dolu_g: p.full, bos_g: p.empty, swe_mm: +s.swe_mm.toFixed(2), yogunluk_yuzde: +s.dens.toFixed(2)});
+  }
+  if (!list.length) return toast('Kaydedilecek geçerli veri yok.', true);
+  const avg = key => list.reduce((a, b) => a + b[key], 0) / list.length;
+  const ozet = `Ort. kar ${fmt(avg('kar_cm'), 1)} cm · SWE ${fmt(avg('swe_mm'), 1)} mm · Yoğ. %${fmt(avg('yogunluk_yuzde'), 1)}`;
+  addRecord(makeRecord('kar', db.active, {tup_cap_cm: dia, noktalar: list}, ozet, null));
+}
+
+/* ---- Saha UI ---- */
+function sahaState(){ return draftGet('saha', {}); }
+function renderPhoto(src){
+  document.getElementById('sFotoBox').innerHTML = src
+    ? `<img class="photo" src="${src}" alt="Saha fotoğrafı"><div class="row" style="margin-top:6px"><button class="btn br" data-act="delPhoto">Fotoğrafı kaldır</button></div>`
+    : '<div class="muted" style="margin-top:6px">Fotoğraf eklenmedi.</div>';
+}
+function renderSaha(){
+  const d = sahaState();
+  document.getElementById('sDt').value    = d.dt || nowLocal();
+  document.getElementById('sEsel').value  = d.esel ?? '';
+  document.getElementById('sHava').value  = d.hava || 'Açık';
+  document.getElementById('sAkim').value  = d.akim || 'Normal';
+  document.getElementById('sNot').value   = d.not ?? '';
+  document.getElementById('sLat').value   = d.lat ?? '';
+  document.getElementById('sLon').value   = d.lon ?? '';
+  document.getElementById('sAlt').value   = d.alt ?? '';
+  renderPhoto(d.foto || null);
+}
+function saveSahaDraft(){
+  const d = sahaState();
+  d.dt   = document.getElementById('sDt').value;
+  d.esel = document.getElementById('sEsel').value;
+  d.hava = document.getElementById('sHava').value;
+  d.akim = document.getElementById('sAkim').value;
+  d.not  = document.getElementById('sNot').value;
+  d.lat  = document.getElementById('sLat').value;
+  d.lon  = document.getElementById('sLon').value;
+  d.alt  = document.getElementById('sAlt').value;
+  draftSet('saha', d);
+}
+function getGps(){
+  const msg = document.getElementById('gpsMsg');
+  if (!navigator.geolocation) { msg.textContent = 'Bu tarayıcı konum desteklemiyor. Manuel girin.'; return; }
+  msg.textContent = 'Konum alınıyor…';
+  navigator.geolocation.getCurrentPosition(pos => {
+    const c = pos.coords;
+    document.getElementById('sLat').value = c.latitude.toFixed(6);
+    document.getElementById('sLon').value = c.longitude.toFixed(6);
+    document.getElementById('sAlt').value = c.altitude != null ? Math.round(c.altitude) : '';
+    msg.textContent = `Konum alındı (±${Math.round(c.accuracy)} m).` + (c.altitude == null ? ' Rakım alınamadı, manuel girin.' : '');
+    saveSahaDraft();
+  }, err => {
+    msg.textContent = 'Konum alınamadı (' + err.message + '). Manuel girebilirsiniz.';
+  }, {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+}
+function loadImg(src){
+  return new Promise((res, rej) => {
+    const im = new Image();
+    const timer = setTimeout(() => rej(new Error('görsel zaman aşımına uğradı')), 8000);
+    im.onload = () => { clearTimeout(timer); res(im); };
+    im.onerror = () => { clearTimeout(timer); rej(new Error('görsel okunamadı')); };
+    im.src = src;
+  });
+}
+function imageToDataUrl(src, maxPx = 800, quality = 0.7){
+  const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+  const s = Math.min(1, maxPx / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * s));
+  c.height = Math.max(1, Math.round(h * s));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', quality);
+}
+async function onPhoto(e){
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  try {
+    const url = URL.createObjectURL(f);
+    let data;
+    try { const img = await loadImg(url); data = imageToDataUrl(img, 800, 0.7); }
+    finally { URL.revokeObjectURL(url); }
+    const d = sahaState();
+    d.foto = data;
+    draftSet('saha', d);
+    renderPhoto(data);
+    toast('Fotoğraf eklendi (en fazla 800 px, sıkıştırıldı).');
+  } catch (err) {
+    toast('Fotoğraf işlenemedi: ' + err.message, true);
+  }
+  e.target.value = '';
+}
+function saveSahaRecord(){
+  if (!db.active) return toast('Önce istasyon seçin (üstte).', true);
+  saveSahaDraft();
+  const d = sahaState();
+  const esel = num(d.esel);
+  if (!Number.isFinite(esel)) return toast('Eşel / su seviyesi sayı olarak girilmelidir.', true);
+  if (!d.dt) return toast('Tarih/saat boş olamaz.', true);
+  const lat = num(d.lat), lon = num(d.lon), alt = num(d.alt);
+  const ozet = `Eşel ${fmt(esel, 1)} cm · ${d.hava} · ${d.akim}` + (d.not ? ` · ${String(d.not).slice(0, 60)}` : '');
+  const veri = {
+    gozlem_zamani: d.dt, esel_cm: esel, hava: d.hava, akim: d.akim, notlar: d.not || '',
+    enlem: Number.isFinite(lat) ? lat : null, boylam: Number.isFinite(lon) ? lon : null, rakim_m: Number.isFinite(alt) ? alt : null
+  };
+  const rec = makeRecord('saha', db.active, veri, ozet, d.foto || null);
+  const when = new Date(d.dt);
+  if (!isNaN(when)) rec.tarih = when.toISOString();
+  addRecord(rec);
+  d.not = ''; d.foto = null;
+  draftSet('saha', d);
+  renderSaha();
+}
+
+/* ---- Arşiv ---- */
+function filteredRecords(){
+  const f = document.getElementById('arFilter').value;
+  return f === '__all' ? db.records : db.records.filter(r => r.istasyon === f);
+}
+function renderArchive(){
+  const sel = document.getElementById('arFilter');
+  const stations = [...new Set([...db.stations, ...db.records.map(r => r.istasyon)])].filter(Boolean);
+  const cur = sel.value || '__all';
+  sel.innerHTML = '<option value="__all">Tüm istasyonlar</option>' + stations.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  sel.value = [...sel.options].some(o => o.value === cur) ? cur : '__all';
+  const recs = filteredRecords();
+  document.getElementById('arList').innerHTML = recs.length
+    ? [...recs].reverse().map(r => `<div class="rec">
+        <div class="row" style="margin-top:0;justify-content:space-between"><b>${TUR[r.tur] || esc(r.tur)} · ${esc(r.istasyon)}</b><button class="btn br" data-act="delRec" data-id="${r.id}">Sil</button></div>
+        <div class="muted">${new Date(r.tarih).toLocaleString('tr-TR')}</div>
+        <div style="margin-top:4px">${esc(r.ozet)}</div>
+        ${r.foto ? `<img class="photo" src="${r.foto}" alt="">` : ''}
+      </div>`).join('')
+    : '<div class="muted">Kayıt yok.</div>';
+}
+function download(name, text, mime){
+  const url = URL.createObjectURL(new Blob([text], {type: mime}));
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+}
+function stamp(){ return new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-'); }
+function toCsv(recs){
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const head = ['id','tur','istasyon','tarih','ozet','veri'].join(';');
+  const lines = recs.map(r => [r.id, r.tur, r.istasyon, r.tarih, r.ozet, JSON.stringify(r.veri)].map(q).join(';'));
+  return '\ufeff' + [head, ...lines].join('\r\n');
+}
+function exportJson(){
+  const recs = filteredRecords();
+  if (!recs.length) return toast('Dışa aktarılacak kayıt yok.', true);
+  download(`saha_kayitlari_${stamp()}.json`, JSON.stringify(recs, null, 2), 'application/json');
+}
+function exportCsv(){
+  const recs = filteredRecords();
+  if (!recs.length) return toast('Dışa aktarılacak kayıt yok.', true);
+  download(`saha_kayitlari_${stamp()}.csv`, toCsv(recs), 'text/csv;charset=utf-8');
+}
+
+/* ---- Çevrimdışı / PWA ---- */
+const SW_SRC = `const C='saha-hidro-v1';
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./'])).then(()=>self.skipWaiting()));});
+self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim());});
+self.addEventListener('fetch',e=>{
+  if(e.request.method!=='GET')return;
+  e.respondWith(fetch(e.request).then(r=>{const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp));return r;})
+    .catch(()=>caches.match(e.request).then(r=>r||caches.match('./'))));
+});`;
+function makeIcon(size){
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0b3d2e'; g.fillRect(0, 0, size, size);
+  g.fillStyle = '#facc15'; g.beginPath(); g.arc(size/2, size/2, size*0.36, 0, Math.PI*2); g.fill();
+  g.fillStyle = '#0b3d2e'; g.font = `${Math.round(size*0.4)}px sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('💧', size/2, size/2 + size*0.02);
+  return c.toDataURL('image/png');
+}
+function installManifest(){
+  const base = location.href.split(/[?#]/)[0];
+  const scope = base.replace(/[^/]*$/, '');
+  const icon192 = makeIcon(192), icon512 = makeIcon(512);
+  const manifest = {
+    name: 'Saha Hidrolojisi', short_name: 'Hidroloji',
+    start_url: base, scope, display: 'standalone', orientation: 'portrait',
+    background_color: '#ffffff', theme_color: '#0b3d2e',
+    icons: [
+      {src: icon192, sizes: '192x192', type: 'image/png'},
+      {src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable'}
+    ]
+  };
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+  document.head.appendChild(link);
+  const ic = document.createElement('link'); ic.rel = 'icon'; ic.href = icon192; document.head.appendChild(ic);
+  const ap = document.createElement('link'); ap.rel = 'apple-touch-icon'; ap.href = icon192; document.head.appendChild(ap);
+}
+function registerSw(){
+  const s = document.getElementById('swStatus');
+  if (!('serviceWorker' in navigator)) { s.textContent = 'Bu tarayıcı Service Worker desteklemiyor.'; return; }
+  if (!/^https?:/.test(location.protocol)) {
+    s.textContent = 'Çevrimdışı önbellek http(s) üzerinde (ör. GitHub Pages) çalışır. Yerel dosya olarak açıyorsanız HTML dosyasını kullanın.';
+    return;
+  }
+  navigator.serviceWorker.register('sw.js')
+    .then(() => s.textContent = '✅ Service Worker etkin. Çevrimdışı kullanıma hazır.')
+    .catch(err => s.textContent = '⚠️ sw.js yüklenemedi (' + err.message + '). Dosyayı index.html ile aynı klasöre koyun.');
+}
+function exportHtml(){ download('saha-hidrolojisi.html', '<!DOCTYPE html>\n' + document.documentElement.outerHTML, 'text/html'); }
+function exportSw(){ download('sw.js', SW_SRC, 'text/javascript'); }
+function updateNet(){
+  const b = document.getElementById('net');
+  const on = navigator.onLine;
+  b.textContent = on ? 'Çevrimiçi' : 'Çevrimdışı';
+  b.className = on ? 'b-ok' : 'b-warn';
+}
+/*==/UI==*/
+
+/*==TESTS==*/
+const TESTS = [
+  {
+    name: 'Test 1 · Debi motoru 8 dikeyli referansı doğruluyor (2,028 m³/s ± 0,002)',
+    run(){
+      const r = computeDebi(DEBI_SAMPLE);
+      const okQ = Math.abs(r.Q - 2.028) <= 0.002;
+      const okA = Math.abs(r.A - 1.68) <= 0.005;
+      const okV = Math.abs(r.V - 1.207) <= 0.001;
+      return {ok: okQ && okA && okV, msg: `Q=${fmt(r.Q,4)} m³/s · Alan=${fmt(r.A,3)} m² · Ort. hız=${fmt(r.V,4)} m/s`};
+    }
+  },
+  {
+    name: 'Test 2 · Tutarlılık denetleyicisi kıyı, Hız 2 ve sıra hatalarını yakalıyor',
+    run(){
+      const a = JSON.parse(JSON.stringify(DEBI_SAMPLE)); a[0].h = '0.2';
+      const b = JSON.parse(JSON.stringify(DEBI_SAMPLE)); b[1].v2 = '';
+      const c = JSON.parse(JSON.stringify(DEBI_SAMPLE)); [c[2], c[3]] = [c[3], c[2]];
+      const e1 = validateDebi(a).some(x => x.level === 'error' && /Sol kıyı/.test(x.msg));
+      const e2 = validateDebi(b).some(x => x.level === 'warn' && x.row === 1);
+      const e3 = validateDebi(c).some(x => x.level === 'error' && /artan sıra/.test(x.msg));
+      return {ok: e1 && e2 && e3, msg: `Kıyı: ${e1 ? 'OK' : 'HATA'} · Hız 2 eksik: ${e2 ? 'OK' : 'HATA'} · Sıra: ${e3 ? 'OK' : 'HATA'}`};
+    }
+  },
+  {
+    name: 'Test 3 · Kar SWE motoru (7 cm tüp, 500–100 g, 40 cm) → 103,94 mm, %25,98',
+    run(){
+      const s = karHesapla({dia:7, d:40, full:500, empty:100});
+      const okS = Math.abs(s.swe_mm - 103.94) <= 0.01;
+      const okD = Math.abs(s.dens - 25.98) <= 0.01;
+      const okV = karDogrula({dia:7, d:10, full:500, empty:100}).length > 0
+               && karDogrula({dia:7, d:40, full:500, empty:100}).length === 0
+               && karDogrula({dia:7, d:40, full:100, empty:500}).length > 0;
+      return {ok: okS && okD && okV, msg: `SWE=${fmt(s.swe_mm,2)} mm · Yoğunluk=%${fmt(s.dens,2)} · Doğrulama: ${okV ? 'OK' : 'HATA'}`};
+    }
+  },
+  {
+    name: 'Test 4 · LocalStorage yazma/okuma ve istasyon senkronizasyonu',
+    run(){
+      const KEY = '__saha_test__';
+      const snapshot = localStorage.getItem(STORE);
+      try {
+        if (!writeStore({a:1, ok:'✓', t:[1,2,3]}, KEY)) return {ok:false, msg:'localStorage yazılamadı'};
+        const back = readStore(KEY);
+        const rw = back.a === 1 && back.ok === '✓' && back.t.length === 3;
+        const st = '__TEST_ISTASYON__';
+        writeStore({...readStore(), active: st, stations: [st]});
+        const cur = readStore();
+        const sync = cur.active === st && draftKey(cur.active, 'debi') === st + '|debi';
+        return {ok: rw && sync, msg: `Okuma/yazma: ${rw ? 'OK' : 'HATA'} · İstasyon senkronu: ${sync ? 'OK' : 'HATA'}`};
+      } finally {
+        localStorage.removeItem(KEY);
+        if (snapshot === null) localStorage.removeItem(STORE);
+        else localStorage.setItem(STORE, snapshot);
+      }
+    }
+  },
+  {
+    name: 'Test 5 · Görsel sıkıştırma (800 px) ve kayıt oluşturma',
+    async run(){
+      const c = document.createElement('canvas');
+      c.width = 1600; c.height = 900;
+      const g = c.getContext('2d');
+      g.fillStyle = '#0b3d2e'; g.fillRect(0, 0, 1600, 900);
+      const url = imageToDataUrl(c, 800, 0.7);
+      const img = await loadImg(url);
+      const okSize = img.naturalWidth === 800 && img.naturalHeight === 450;
+      const okType = url.startsWith('data:image/jpeg');
+      const rec = makeRecord('saha', '__TEST__', {esel_cm: 1}, 'test', url);
+      const back = JSON.parse(JSON.stringify(rec));
+      const okRec = back.id === rec.id && back.foto === url;
+      return {ok: okSize && okType && okRec, msg: `Boyut ${img.naturalWidth}×${img.naturalHeight} · JPEG: ${okType ? 'OK' : 'HATA'} · Kayıt: ${okRec ? 'OK' : 'HATA'}`};
+    }
+  }
+];
+/*==/TESTS==*/
+
+async function runAllTests(){
+  const box = document.getElementById('testOut');
+  box.innerHTML = '<div class="muted">Testler çalışıyor…</div>';
+  let pass = 0;
+  const rows = [];
+  for (const t of TESTS) {
+    let res;
+    try { res = await t.run(); }
+    catch (err) { res = {ok:false, msg:'İstisna: ' + err.message}; }
+    if (res.ok) pass++;
+    rows.push(`<div class="card ${res.ok ? 'pass' : 'fail'}" style="margin-bottom:8px">
+      <b>${res.ok ? '✅ BAŞARILI' : '❌ HATALI'}</b><div style="margin-top:4px">${esc(t.name)}</div>
+      <div class="muted" style="margin-top:4px">${esc(res.msg)}</div></div>`);
+  }
+  box.innerHTML = `<div class="val" style="margin-bottom:8px">${pass}/${TESTS.length} test başarılı</div>` + rows.join('');
+}
+
+/* ---- Olay bağlama ---- */
+function onField(e){
+  const t = e.target;
+  const m = t.dataset && t.dataset.m;
+  if (!m) return;
+  if (m === 'debi') {
+    const rows = draftGet('debi', []);
+    const i = +t.dataset.i;
+    if (rows[i]) { rows[i][t.dataset.f] = t.value; draftSet('debi', rows); recalcDebi(); }
+  } else if (m === 'kar') {
+    const k = karState();
+    const i = +t.dataset.i;
+    if (k.rows[i]) { k.rows[i][t.dataset.f] = t.value; draftSet('kar', k); recalcKar(); }
+  } else if (m === 'saha') {
+    saveSahaDraft();
+  }
+}
+document.addEventListener('input', onField);
+document.addEventListener('change', e => {
+  if (e.target.id === 'karDia') {
+    const k = karState(); k.dia = e.target.value; draftSet('kar', k); recalcKar();
+  } else if (e.target.id === 'arFilter') {
+    renderArchive();
+  } else {
+    onField(e);
+  }
+});
+document.addEventListener('click', e => {
+  const tab = e.target.closest('[data-tab]');
+  if (tab) { showTab(tab.dataset.tab); return; }
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const i = +b.dataset.i;
+  switch (b.dataset.act) {
+    case 'sample': draftSet('debi', DEBI_SAMPLE.map(r => ({...r}))); renderDebi(); toast('Örnek 8 dikeyli veri yüklendi.'); break;
+    case 'addDebi': { const rows = draftGet('debi', []); rows.push({x:'', h:'', v1:'', v2:''}); draftSet('debi', rows); renderDebi(); break; }
+    case 'delDebi': { const rows = draftGet('debi', []); rows.splice(i, 1); draftSet('debi', rows); renderDebi(); break; }
+    case 'clearDebi': if (confirm('Debi tablosu temizlensin mi?')) { draftSet('debi', []); renderDebi(); } break;
+    case 'saveDebi': saveDebiRecord(); break;
+    case 'addKar': { const k = karState(); k.rows.push({no: String(k.rows.length + 1), d:'', full:'', empty:''}); draftSet('kar', k); renderKar(); break; }
+    case 'delKar': { const k = karState(); k.rows.splice(i, 1); draftSet('kar', k); renderKar(); break; }
+    case 'clearKar': if (confirm('Kar tablosu temizlensin mi?')) { const k = karState(); k.rows = []; draftSet('kar', k); renderKar(); } break;
+    case 'saveKar': saveKarRecord(); break;
+    case 'now': document.getElementById('sDt').value = nowLocal(); saveSahaDraft(); break;
+    case 'gps': getGps(); break;
+    case 'delPhoto': { const d = sahaState(); d.foto = null; draftSet('saha', d); renderPhoto(null); break; }
+    case 'saveSaha': saveSahaRecord(); break;
+    case 'exJson': exportJson(); break;
+    case 'exCsv': exportCsv(); break;
+    case 'delRec':
+      if (confirm('Bu kayıt silinsin mi?')) { db.records = db.records.filter(r => r.id !== b.dataset.id); saveDb(); renderArchive(); }
+      break;
+    case 'runTests': runAllTests(); break;
+    case 'exHtml': exportHtml(); break;
+    case 'exSw': exportSw(); break;
+  }
+});
+document.getElementById('stSel').addEventListener('change', e => setActive(e.target.value));
+document.getElementById('stAdd').addEventListener('click', () => {
+  const n = document.getElementById('stNew').value.trim().replace(/\s+/g, ' ');
+  if (!n) return toast('İstasyon adı boş olamaz.', true);
+  if (!db.stations.includes(n)) db.stations.push(n);
+  document.getElementById('stNew').value = '';
+  setActive(n);
+  toast(`"${n}" seçildi.`);
+});
+document.getElementById('stDel').addEventListener('click', () => {
+  if (!db.active) return;
+  if (!confirm(`"${db.active}" listeden kaldırılsın mı? (Kayıtlar silinmez)`)) return;
+  db.stations = db.stations.filter(s => s !== db.active);
+  setActive(db.stations[0] || '');
+});
+document.getElementById('sFoto').addEventListener('change', onPhoto);
+window.addEventListener('online', updateNet);
+window.addEventListener('offline', updateNet);
+
+function init(){
+  installManifest();
+  loadDb();
+  renderStations();
+  refreshAll();
+  updateNet();
+  registerSw();
+}
+init();
+</script>
+</body>
+</html>
